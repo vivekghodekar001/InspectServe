@@ -1,0 +1,125 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>InspectServe — visual anomaly detection</title>
+<style>
+:root{--bg:#0a1120;--card:#101b31;--ink:#e8eef7;--mut:#93a4bd;--line:#22304d;--acc:#0d9488;--hdr:rgba(10,17,32,.94)}
+*{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:radial-gradient(circle at 12% 8%,rgba(13,148,136,.25),transparent 34%),radial-gradient(circle at 88% 0%,rgba(56,189,248,.18),transparent 30%),var(--bg);color:var(--ink)}
+header{position:sticky;top:0;z-index:10;background:var(--hdr);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.hbar{max-width:1180px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 18px}
+.hbar img{width:40px;height:40px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.25)}
+.hbar b{font-size:17px}.hbar .sub{color:var(--mut);font-size:12.5px}
+.chip{margin-left:auto;font-size:12px;padding:5px 10px;border:1px solid var(--line);border-radius:999px;color:var(--mut)}.chip b{color:var(--acc)}
+.tabs{max-width:1180px;margin:auto;display:flex;gap:6px;padding:0 18px 10px}
+.tab{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 16px;border-radius:999px;cursor:pointer;font-size:13.5px}
+.tab.on{background:var(--acc);color:#fff;border-color:var(--acc)}
+main{max-width:1180px;margin:auto;padding:16px 18px 28px}
+.pane{display:none}.pane.on{display:block}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:820px){.grid{grid-template-columns:1fr}}
+.card{background:linear-gradient(145deg,rgba(255,255,255,.08),rgba(255,255,255,.03));border:1px solid var(--line);border-radius:14px;padding:16px;backdrop-filter:blur(10px)}
+.card h3{margin:0 0 8px;font-size:15px}.card p{color:var(--mut);font-size:13.5px;line-height:1.55;margin:6px 0}
+label{display:block;font-size:12.5px;color:var(--mut);margin:10px 0 4px}
+input,textarea,select{width:100%;padding:9px 11px;border:1px solid var(--line);border-radius:9px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
+button.go{background:var(--acc);color:#fff;border:0;padding:10px 18px;border-radius:9px;cursor:pointer;font-weight:600;margin-top:12px}
+button.ghost{background:transparent;border:1px solid var(--line);color:var(--ink);padding:8px 14px;border-radius:9px;cursor:pointer}
+.big{font-size:30px;font-weight:800}.mut{color:var(--mut)}.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.bar{height:9px;background:var(--line);border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:var(--acc)}
+.thumbs{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.thumbs img{width:64px;height:64px;object-fit:cover;border-radius:8px;border:1px solid var(--line)}
+.preview{max-width:100%;max-height:260px;border-radius:10px;border:1px solid var(--line);margin-top:8px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}@media(max-width:700px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px}.kpi b{font-size:20px;display:block}.kpi span{font-size:12px;color:var(--mut)}
+footer{max-width:1180px;margin:auto;padding:0 18px 22px;color:var(--mut);font-size:12.5px}
+code{background:var(--line);padding:1px 6px;border-radius:5px;font-size:12.5px}
+.err{color:#f87171;font-weight:600}
+</style></head><body>
+<header><div class="hbar"><img src="assets/logo.webp" alt="InspectServe logo"><div><b>InspectServe</b><div class="sub">Upload normal images. Score any new image for anomalies.</div></div><span class="chip"><b>memory-bank</b> detector · FastAPI</span></div>
+<div class="tabs"><button class="tab on" data-p="p0">Inspect</button><button class="tab" data-p="p1">Model card</button><button class="tab" data-p="p2">API</button></div></header>
+<main>
+<section class="pane on" id="p0">
+<div class="grid">
+<div class="card"><h3>Step 1 · Build the memory bank (normal images)</h3>
+<p>Upload a few photos of <b>good</b> products or surfaces. The detector stores their feature vectors — exactly like the Python service.</p>
+<label>Normal reference images</label><input type="file" id="refs" accept="image/*" multiple>
+<div class="thumbs" id="refthumbs"></div>
+<div class="row"><button class="go" id="buildbank">Build memory bank</button><button class="ghost" id="demobank">Use demo bank (plain gray)</button></div>
+<div id="bankout"></div></div>
+<div class="card"><h3>Step 2 · Score a test image</h3>
+<label>Test image</label><input type="file" id="test" accept="image/*">
+<img class="preview" id="testprev" alt="" style="display:none">
+<label>Anomaly threshold (distance)</label><input type="number" id="th" value="0.35" step="0.05" min="0" style="width:120px">
+<div class="row"><button class="go" id="score">Score my image</button><button class="ghost" id="scoreapi">Score via API</button></div>
+<div id="out"></div></div>
+</div>
+</section>
+<section class="pane" id="p1">
+<div class="kpis"><div class="kpi"><b>0.999206</b><span>InspectAI image AUROC (MVTec AD bottle)</span></div><div class="kpi"><b>0.992126</b><span>InspectAI F1</span></div><div class="kpi"><b>83</b><span>held-out test images</span></div><div class="kpi"><b>25.6 ms</b><span>median CPU latency (InspectAI)</span></div></div>
+<div class="card" style="margin-top:14px"><h3>How the detector works</h3>
+<p>Each image becomes a 1,076-dimension feature vector: 32×32 downscaled grayscale structure, per-channel color histograms, and gradient/contrast summaries, L2-normalized. The anomaly score is the Euclidean distance to the nearest normal reference in the memory bank; above the threshold (default 0.35) the image is flagged as an anomaly.</p>
+<p>The benchmark numbers above are from the related InspectAI project on MVTec AD bottle. InspectServe packages the serving layer around the same detector family — reproduce benchmarks on your own camera data before quoting deployment metrics.</p>
+<h3>Limits</h3><p>The bundled feature extractor is a lightweight CPU baseline. Production inspection needs dataset-specific training, threshold calibration, and validation on representative images.</p></div>
+</section>
+<section class="pane" id="p2">
+<div class="card"><h3>FastAPI service</h3>
+<p><code>GET /health</code> — service status · <code>GET /model-info</code> — detector config + benchmark context · <code>POST /predict</code> — multipart image upload, returns score, label, threshold and latency.</p>
+<p>Try it from a terminal:</p>
+<p><code>curl -X POST https://inspectserve.vercel.app/predict -F "file=@your-image.jpg"</code></p>
+<p>Interactive docs: <a href="/docs">/docs</a>. The browser scorer on the Inspect tab runs the identical feature extraction and nearest-neighbor scoring locally, so it works even if the API is cold.</p></div>
+</section>
+</main>
+<footer>Memory-bank anomaly detection · features and scoring identical to the Python service · <a href="https://github.com/vivekghodekar001/InspectServe">source code</a></footer>
+<script>
+document.querySelectorAll('.tab').forEach(t=>t.onclick=()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.remove('on'));document.querySelectorAll('.pane').forEach(x=>x.classList.remove('on'));t.classList.add('on');document.getElementById(t.dataset.p).classList.add('on')});
+const $=id=>document.getElementById(id);
+let bank=null;let testFile=null;
+function featuresFromImageData(data){
+  const S=32;const gray=new Float32Array(S*S);
+  const hist=[new Float32Array(16),new Float32Array(16),new Float32Array(16)];
+  for(let i=0;i<S*S;i++){
+    const r=data[i*4]/255,g=data[i*4+1]/255,b=data[i*4+2]/255;
+    gray[i]=(r+g+b)/3;
+    hist[0][Math.min(15,Math.floor(r*16))]++;hist[1][Math.min(15,Math.floor(g*16))]++;hist[2][Math.min(15,Math.floor(b*16))]++;
+  }
+  let gx=0,gy=0;
+  for(let y=0;y<S;y++)for(let x=0;x<S-1;x++)gx+=Math.abs(gray[y*S+x+1]-gray[y*S+x]);
+  for(let y=0;y<S-1;y++)for(let x=0;x<S;x++)gy+=Math.abs(gray[(y+1)*S+x]-gray[y*S+x]);
+  gx/=(S*(S-1));gy/=(S*(S-1));
+  const mean=gray.reduce((a,v)=>a+v,0)/gray.length;
+  const std=Math.sqrt(gray.reduce((a,v)=>a+(v-mean)*(v-mean),0)/gray.length);
+  const out=[];
+  gray.forEach(v=>out.push(v));
+  hist.forEach(h=>h.forEach(v=>out.push(v/(S*S))));
+  out.push(gx,gy,mean,std);
+  const norm=Math.sqrt(out.reduce((a,v)=>a+v*v,0))||1;
+  return out.map(v=>v/norm);
+}
+function loadImage(file){return new Promise((res,rej)=>{const img=new Image();img.onload=()=>res(img);img.onerror=rej;img.src=URL.createObjectURL(file)})}
+async function featuresOf(file){
+  const img=await loadImage(file);
+  const cv=document.createElement('canvas');cv.width=32;cv.height=32;
+  const x=cv.getContext('2d');x.drawImage(img,0,0,32,32);
+  return featuresFromImageData(x.getImageData(0,0,32,32).data);
+}
+$('refs').onchange=()=>{const files=[...$('refs').files];
+  $('refthumbs').innerHTML=files.map(f=>`<img src="${URL.createObjectURL(f)}" alt="">`).join('')};
+$('buildbank').onclick=async()=>{const files=[...$('refs').files];
+  if(!files.length){$('bankout').innerHTML='<p class="err">Choose at least one normal reference image first.</p>';return}
+  bank=[];for(const f of files)bank.push(await featuresOf(f));
+  $('bankout').innerHTML=`<p>Memory bank built from <b>${bank.length}</b> normal image(s). Now score a test image.</p>`};
+$('demobank').onclick=()=>{const data=new Uint8ClampedArray(32*32*4);
+  for(let i=0;i<32*32;i++){data[i*4]=210;data[i*4+1]=210;data[i*4+2]=210;data[i*4+3]=255}
+  bank=[featuresFromImageData(data)];
+  $('bankout').innerHTML='<p>Demo bank ready (single plain-gray reference, same as the Python demo detector).</p>'};
+$('test').onchange=()=>{testFile=$('test').files[0];
+  if(testFile){$('testprev').src=URL.createObjectURL(testFile);$('testprev').style.display='block'}};
+function dist(a,b){let s=0;for(let i=0;i<a.length;i++){const d=a[i]-b[i];s+=d*d}return Math.sqrt(s)}
+function show(score,src){const th=+$('th').value||0.35;const anom=score>=th;
+  $('out').innerHTML=`<p class="big" style="color:${anom?'#f87171':'#4ade80'}">${anom?'ANOMALY':'NORMAL'}</p><div class="bar"><i style="width:${Math.min(100,Math.round(score*100))}%"></i></div><p>Anomaly score <b>${score.toFixed(4)}</b> · threshold ${th} · ${src}</p>`}
+$('score').onclick=async()=>{if(!bank){$('out').innerHTML='<p class="err">Build the memory bank first (Step 1).</p>';return}
+  if(!testFile){$('out').innerHTML='<p class="err">Choose a test image first.</p>';return}
+  const t0=performance.now();const f=await featuresOf(testFile);
+  const score=Math.min(...bank.map(b=>dist(b,f)));
+  show(score,`browser scorer · ${Math.round(performance.now()-t0)} ms · nearest of ${bank.length} reference(s)`)};
+$('scoreapi').onclick=async()=>{if(!testFile){$('out').innerHTML='<p class="err">Choose a test image first.</p>';return}
+  const fd=new FormData();fd.append('file',testFile);
+  try{const r=await fetch('/predict',{method:'POST',body:fd});const j=await r.json();
+    show(j.score,`FastAPI /predict · ${j.latency_ms} ms server latency`)}
+  catch(e){$('out').innerHTML='<p class="err">API unreachable — use “Score my image” for the identical browser scorer.</p>'}};
+</script></body></html>
