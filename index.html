@@ -1,5 +1,8 @@
 <!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>InspectServe — visual anomaly detection</title>
+<meta name="description" content="FastAPI visual anomaly detection with memory-bank scoring. Build a memory bank from your own normal images and score test images in the browser.">
+<link rel="icon" href="assets/logo.webp">
+
 <style>
 :root{--bg:#0a1120;--card:#101b31;--ink:#e8eef7;--mut:#93a4bd;--line:#22304d;--acc:#0d9488;--hdr:rgba(10,17,32,.94)}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,system-ui,-apple-system,'Segoe UI',sans-serif;background:radial-gradient(circle at 12% 8%,rgba(13,148,136,.25),transparent 34%),radial-gradient(circle at 88% 0%,rgba(56,189,248,.18),transparent 30%),var(--bg);color:var(--ink)}
@@ -31,7 +34,7 @@ code{background:var(--line);padding:1px 6px;border-radius:5px;font-size:12.5px}
 .err{color:#f87171;font-weight:600}
 </style></head><body>
 <header><div class="hbar"><img src="assets/logo.webp" alt="InspectServe logo"><div><b>InspectServe</b><div class="sub">Upload normal images. Score any new image for anomalies.</div></div><span class="chip"><b>memory-bank</b> detector · FastAPI</span></div>
-<div class="tabs"><button class="tab on" data-p="p0">Inspect</button><button class="tab" data-p="p1">Model card</button><button class="tab" data-p="p2">API</button></div></header>
+<div class="tabs"><button type="button" class="tab on" data-p="p0">Inspect</button><button type="button" class="tab" data-p="p1">Model card</button><button type="button" class="tab" data-p="p2">API</button></div></header>
 <main>
 <section class="pane on" id="p0">
 <div class="grid">
@@ -39,13 +42,13 @@ code{background:var(--line);padding:1px 6px;border-radius:5px;font-size:12.5px}
 <p>Upload a few photos of <b>good</b> products or surfaces. The detector stores their feature vectors — exactly like the Python service.</p>
 <label>Normal reference images</label><input type="file" id="refs" accept="image/*" multiple>
 <div class="thumbs" id="refthumbs"></div>
-<div class="row"><button class="go" id="buildbank">Build memory bank</button><button class="ghost" id="demobank">Use demo bank (plain gray)</button></div>
+<div class="row"><button type="button" class="go" id="buildbank">Build memory bank</button><button type="button" class="ghost" id="demobank">Use demo bank (plain gray)</button></div>
 <div id="bankout"></div></div>
 <div class="card"><h3>Step 2 · Score a test image</h3>
 <label>Test image</label><input type="file" id="test" accept="image/*">
 <img class="preview" id="testprev" alt="" style="display:none">
 <label>Anomaly threshold (distance)</label><input type="number" id="th" value="0.35" step="0.05" min="0" style="width:120px">
-<div class="row"><button class="go" id="score">Score my image</button><button class="ghost" id="scoreapi">Score via API</button></div>
+<div class="row"><button type="button" class="go" id="score">Score my image</button><button type="button" class="ghost" id="scoreapi">Score via API</button></div>
 <div id="out"></div></div>
 </div>
 </section>
